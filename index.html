@@ -1,0 +1,1231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Voz &amp; Voice — Live English ↔ Spanish Translator</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    @keyframes pulse-ring {
+      0% { transform: scale(1); opacity: 0.7; }
+      100% { transform: scale(1.45); opacity: 0; }
+    }
+
+    .mic-pulse::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background: currentColor;
+      opacity: 0.35;
+      animation: pulse-ring 1.3s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+      pointer-events: none;
+    }
+
+    .wave-bar {
+      width: 3px;
+      border-radius: 9999px;
+      background: currentColor;
+      animation: wave 0.9s ease-in-out infinite;
+    }
+
+    .wave-bar:nth-child(2) { animation-delay: 0.15s; }
+    .wave-bar:nth-child(3) { animation-delay: 0.3s; }
+    .wave-bar:nth-child(4) { animation-delay: 0.45s; }
+    .wave-bar:nth-child(5) { animation-delay: 0.2s; }
+
+    @keyframes wave {
+      0%, 100% { height: 6px; }
+      50% { height: 22px; }
+    }
+
+    .show-card-flip {
+      transform: rotate(180deg);
+    }
+
+    /* Subtle custom scrollbar */
+    .scroll-thin::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .scroll-thin::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .scroll-thin::-webkit-scrollbar-track {
+      background: transparent;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80">
+    <div class="max-w-3xl mx-auto px-4 h-14 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-600 to-teal-600 flex items-center justify-center text-white shrink-0 shadow-sm">
+          <i data-lucide="languages" class="w-4 h-4"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-sm font-bold text-slate-900 leading-tight truncate">Voz &amp; Voice</h1>
+          <p class="text-[11px] text-slate-500 leading-tight truncate">English ↔ Español</p>
+        </div>
+      </div>
+
+      <nav class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl shrink-0" role="tablist" aria-label="Views">
+        <button id="tab-live" type="button" role="tab" aria-selected="true"
+          class="px-2.5 py-1 text-xs font-medium rounded-lg bg-white text-slate-900 shadow-sm transition">
+          Live
+        </button>
+        <button id="tab-phrases" type="button" role="tab" aria-selected="false"
+          class="px-2.5 py-1 text-xs font-medium rounded-lg text-slate-600 hover:text-slate-900 transition">
+          Phrases
+        </button>
+        <button id="tab-saved" type="button" role="tab" aria-selected="false"
+          class="px-2.5 py-1 text-xs font-medium rounded-lg text-slate-600 hover:text-slate-900 transition flex items-center gap-1">
+          <span>Saved</span>
+          <span id="saved-count" class="hidden px-1.5 py-0.2 bg-amber-100 text-amber-800 rounded-full text-[10px] font-semibold">0</span>
+        </button>
+      </nav>
+
+      <div class="flex items-center gap-1 shrink-0">
+        <button id="btn-auto-speak" type="button" title="Toggle auto-speak translation"
+          class="p-2 rounded-xl text-teal-700 bg-teal-50 hover:bg-teal-100 transition" aria-pressed="true">
+          <i data-lucide="volume-2" class="w-4 h-4"></i>
+        </button>
+        <button id="btn-settings" type="button" title="Settings"
+          class="p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition">
+          <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 flex flex-col max-w-3xl w-full mx-auto px-4 pt-3 pb-4 min-h-0">
+    <!-- Status / Compatibility Banner -->
+    <div id="status-banner" class="hidden mb-3 px-3.5 py-2.5 rounded-xl border text-xs flex items-start gap-2.5">
+      <i data-lucide="info" class="w-4 h-4 shrink-0 mt-0.5"></i>
+      <p id="status-banner-text" class="flex-1 leading-relaxed"></p>
+      <button id="btn-dismiss-banner" type="button" class="text-current opacity-70 hover:opacity-100 shrink-0" aria-label="Dismiss">
+        <i data-lucide="x" class="w-3.5 h-3.5"></i>
+      </button>
+    </div>
+
+    <!-- VIEW 1: LIVE TRANSLATOR -->
+    <section id="view-live" class="flex-1 flex flex-col min-h-0">
+      <!-- Top quick controls -->
+      <div class="flex items-center justify-between gap-2 mb-3 text-xs text-slate-500">
+        <div class="flex items-center gap-2">
+          <span id="connection-dot" class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span id="dialect-badge" class="font-medium text-slate-700">Español (US)</span>
+          <span class="hidden sm:inline text-slate-300">•</span>
+          <span class="hidden sm:inline" id="speed-badge">Speed 1.0x</span>
+        </div>
+        <button id="btn-clear-history" type="button"
+          class="hidden text-xs font-medium text-slate-500 hover:text-rose-600 flex items-center gap-1 transition">
+          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+          Clear
+        </button>
+      </div>
+
+      <!-- Conversation Feed -->
+      <div id="conversation-feed" class="flex-1 overflow-y-auto scroll-thin space-y-3 pb-3 min-h-[240px]">
+        <!-- Empty State -->
+        <div id="empty-state" class="h-full min-h-[220px] flex flex-col items-center justify-center text-center px-4 py-8">
+          <div class="w-14 h-14 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-3">
+            <i data-lucide="mic" class="w-7 h-7"></i>
+          </div>
+          <h2 class="text-base font-semibold text-slate-900 mb-1">Tap a microphone to start speaking</h2>
+          <p class="text-xs text-slate-500 max-w-sm leading-relaxed mb-4">
+            Speak in English or Spanish and hear the translation aloud immediately. You can also type below in quiet spaces.
+          </p>
+          <div class="flex flex-wrap justify-center gap-2">
+            <button type="button" data-sample="en" data-text="Could you please help me with this?"
+              class="sample-btn px-3 py-1.5 rounded-full bg-white border border-slate-200 text-xs text-slate-700 hover:border-indigo-300 hover:text-indigo-700 transition">
+              “Could you please help me with this?”
+            </button>
+            <button type="button" data-sample="es" data-text="¿A qué hora empieza mañana?"
+              class="sample-btn px-3 py-1.5 rounded-full bg-white border border-slate-200 text-xs text-slate-700 hover:border-teal-300 hover:text-teal-700 transition">
+              “¿A qué hora empieza mañana?”
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Listening Interim Bar -->
+      <div id="listening-bar" class="hidden mb-3 p-3.5 rounded-2xl border shadow-sm transition">
+        <div class="flex items-center justify-between gap-3 mb-1.5">
+          <div class="flex items-center gap-2">
+            <div id="listening-waves" class="flex items-center gap-0.5 h-6">
+              <span class="wave-bar"></span>
+              <span class="wave-bar"></span>
+              <span class="wave-bar"></span>
+              <span class="wave-bar"></span>
+              <span class="wave-bar"></span>
+            </div>
+            <span id="listening-label" class="text-xs font-semibold uppercase tracking-wide">Listening…</span>
+          </div>
+          <button id="btn-stop-listening" type="button"
+            class="px-2.5 py-1 rounded-lg bg-slate-900 text-white text-xs font-medium hover:bg-slate-800 transition">
+            Stop &amp; Translate
+          </button>
+        </div>
+        <p id="interim-text" class="text-sm text-slate-800 min-h-[20px] italic">Start speaking now…</p>
+      </div>
+
+      <!-- Bottom Control Dock -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-3 shadow-sm space-y-3">
+        <!-- Dual Mic Buttons -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <button id="btn-mic-en" type="button"
+            class="relative flex items-center justify-center gap-2.5 py-3.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-semibold text-sm shadow-sm transition select-none">
+            <i data-lucide="mic" class="w-5 h-5 shrink-0"></i>
+            <div class="text-left leading-tight">
+              <div class="text-sm font-semibold">Speak English</div>
+              <div class="text-[11px] font-normal text-indigo-100">→ Español</div>
+            </div>
+          </button>
+
+          <button id="btn-mic-es" type="button"
+            class="relative flex items-center justify-center gap-2.5 py-3.5 px-3 rounded-xl bg-teal-600 hover:bg-teal-700 active:scale-[0.99] text-white font-semibold text-sm shadow-sm transition select-none">
+            <i data-lucide="mic" class="w-5 h-5 shrink-0"></i>
+            <div class="text-left leading-tight">
+              <div class="text-sm font-semibold">Hablar Español</div>
+              <div class="text-[11px] font-normal text-teal-100">→ English</div>
+            </div>
+          </button>
+        </div>
+
+        <!-- Text Fallback Input -->
+        <form id="text-form" class="flex items-center gap-2">
+          <button id="btn-type-dir" type="button" title="Switch typing language direction"
+            class="px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 shrink-0 transition whitespace-nowrap">
+            EN → ES
+          </button>
+          <input id="text-input" type="text" autocomplete="off"
+            placeholder="Or type a phrase to translate…"
+            class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition" />
+          <button id="btn-send-text" type="submit"
+            class="p-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white shrink-0 transition disabled:opacity-40"
+            aria-label="Translate text">
+            <i data-lucide="arrow-up" class="w-4 h-4"></i>
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- VIEW 2: QUICK PHRASES -->
+    <section id="view-phrases" class="hidden flex-1 flex flex-col gap-3">
+      <div class="flex items-center gap-1.5 overflow-x-auto scroll-thin pb-1" id="phrase-categories"></div>
+      <div id="phrases-list" class="space-y-2 pb-4"></div>
+    </section>
+
+    <!-- VIEW 3: SAVED / FAVORITES -->
+    <section id="view-saved" class="hidden flex-1 flex flex-col gap-3">
+      <div class="flex items-center justify-between gap-2">
+        <p class="text-xs text-slate-500">Starred translations stay saved on this device for quick replay.</p>
+      </div>
+      <div id="saved-list" class="space-y-2 pb-4"></div>
+    </section>
+  </main>
+
+  <!-- Large Display / Show-to-Person Modal -->
+  <div id="show-modal" class="hidden fixed inset-0 z-50 bg-slate-900/95 flex flex-col items-center justify-between p-6 text-white">
+    <div class="w-full flex items-center justify-between">
+      <span id="show-modal-lang" class="text-xs font-semibold uppercase tracking-wider text-slate-300">Español</span>
+      <div class="flex items-center gap-2">
+        <button id="btn-flip-modal" type="button"
+          class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-medium flex items-center gap-1.5 transition">
+          <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i>
+          Flip
+        </button>
+        <button id="btn-close-show-modal" type="button"
+          class="p-2 rounded-xl bg-white/10 hover:bg-white/20 transition" aria-label="Close">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+    </div>
+
+    <div id="show-modal-content" class="my-auto text-center max-w-2xl transition-transform duration-300">
+      <p id="show-modal-translated" class="text-3xl sm:text-5xl font-bold leading-snug mb-6"></p>
+      <p id="show-modal-original" class="text-sm sm:text-base text-slate-300"></p>
+    </div>
+
+    <div class="flex items-center gap-3">
+      <button id="btn-show-speak" type="button"
+        class="px-5 py-3 rounded-2xl bg-teal-500 hover:bg-teal-400 text-slate-950 font-semibold text-sm flex items-center gap-2 transition">
+        <i data-lucide="volume-2" class="w-4 h-4"></i>
+        Speak Aloud
+      </button>
+      <button id="btn-show-speak-slow" type="button"
+        class="px-4 py-3 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-medium text-sm flex items-center gap-2 transition">
+        <i data-lucide="turtle" class="w-4 h-4"></i>
+        Slow
+      </button>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-sm overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="text-sm font-semibold text-slate-900">Voice &amp; Translation Settings</h3>
+        <button id="btn-close-settings" type="button" class="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4 text-sm">
+        <div>
+          <label for="setting-es-dialect" class="block text-xs font-medium text-slate-700 mb-1.5">Spanish Voice &amp; Recognition</label>
+          <select id="setting-es-dialect"
+            class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500">
+            <option value="es-US">Español (United States)</option>
+            <option value="es-MX">Español (México / LatAm)</option>
+            <option value="es-ES">Español (España)</option>
+          </select>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="setting-rate" class="text-xs font-medium text-slate-700">Playback Speed</label>
+            <span id="setting-rate-val" class="text-xs font-semibold text-slate-900">1.0x</span>
+          </div>
+          <input id="setting-rate" type="range" min="0.7" max="1.3" step="0.05" value="1.0"
+            class="w-full accent-teal-600" />
+          <div class="flex justify-between text-[10px] text-slate-400 mt-1">
+            <span>Slower (0.7x)</span>
+            <span>Normal (1.0x)</span>
+            <span>Faster (1.3x)</span>
+          </div>
+        </div>
+
+        <label class="flex items-center justify-between gap-3 cursor-pointer py-1">
+          <div>
+            <div class="text-xs font-medium text-slate-800">Auto-speak translations</div>
+            <div class="text-[11px] text-slate-500">Read each result aloud immediately</div>
+          </div>
+          <input id="setting-auto-speak" type="checkbox" checked class="w-4 h-4 accent-teal-600 rounded" />
+        </label>
+
+        <div class="pt-2 border-t border-slate-100 text-[11px] text-slate-500 leading-relaxed">
+          <strong class="text-slate-700">Shortcuts:</strong> Press <kbd class="px-1.5 py-0.5 bg-slate-100 rounded text-slate-700">E</kbd> for English mic, <kbd class="px-1.5 py-0.5 bg-slate-100 rounded text-slate-700">S</kbd> for Spanish mic, <kbd class="px-1.5 py-0.5 bg-slate-100 rounded text-slate-700">Esc</kbd> to stop.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-slate-900 text-white text-xs font-medium shadow-lg transition"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ---------- Quick Phrases Library ----------
+      const QUICK_PHRASES = [
+        { id: 'g1', cat: 'Greetings', en: 'Good morning, how are you?', es: 'Buenos días, ¿cómo estás?' },
+        { id: 'g2', cat: 'Greetings', en: 'Thank you very much, I appreciate it.', es: 'Muchas gracias, lo agradezco mucho.' },
+        { id: 'g3', cat: 'Greetings', en: 'Could you please repeat that slowly?', es: '¿Podrías repetir eso despacio, por favor?' },
+        { id: 'g4', cat: 'Greetings', en: 'I understand. One moment please.', es: 'Entiendo. Un momento, por favor.' },
+        { id: 'h1', cat: 'Home & Building', en: 'The package is at the front desk.', es: 'El paquete está en la recepción.' },
+        { id: 'h2', cat: 'Home & Building', en: 'Please leave it by the door.', es: 'Por favor, déjalo junto a la puerta.' },
+        { id: 'h3', cat: 'Home & Building', en: 'When will maintenance come by?', es: '¿Cuándo vendrá mantenimiento?' },
+        { id: 'h4', cat: 'Home & Building', en: 'You can come in whenever you are ready.', es: 'Puedes pasar cuando estés listo.' },
+        { id: 'k1', cat: 'Kitchen & Dining', en: 'Is this spicy?', es: '¿Esto está picante?' },
+        { id: 'k2', cat: 'Kitchen & Dining', en: 'Could I have the check, please?', es: '¿Me trae la cuenta, por favor?' },
+        { id: 'k3', cat: 'Kitchen & Dining', en: 'That was delicious, thank you.', es: 'Eso estuvo delicioso, gracias.' },
+        { id: 'k4', cat: 'Kitchen & Dining', en: 'No ice, please.', es: 'Sin hielo, por favor.' },
+        { id: 'e1', cat: 'Errands & Travel', en: 'How much does this cost?', es: '¿Cuánto cuesta esto?' },
+        { id: 'e2', cat: 'Errands & Travel', en: 'Do you accept credit cards?', es: '¿Aceptan tarjetas de crédito?' },
+        { id: 'e3', cat: 'Errands & Travel', en: 'Where is the bathroom?', es: '¿Dónde está el baño?' },
+        { id: 'e4', cat: 'Errands & Travel', en: 'I need a receipt, please.', es: 'Necesito un recibo, por favor.' },
+        { id: 'm1', cat: 'Help & Urgent', en: 'Please call for help right away.', es: 'Por favor, llama a pedir ayuda de inmediato.' },
+        { id: 'm2', cat: 'Help & Urgent', en: 'I need a doctor.', es: 'Necesito un médico.' },
+        { id: 'm3', cat: 'Help & Urgent', en: 'Are you okay?', es: '¿Estás bien?' },
+        { id: 'm4', cat: 'Help & Urgent', en: 'Please wait here.', es: 'Por favor, espera aquí.' }
+      ];
+
+      // Build offline exact-lookup map from quick phrases + common everyday expressions
+      const OFFLINE_DICT = {
+        'hello': 'hola', 'hi': 'hola', 'goodbye': 'adiós', 'bye': 'adiós',
+        'please': 'por favor', 'thank you': 'gracias', 'thanks': 'gracias',
+        'yes': 'sí', 'no': 'no', 'excuse me': 'disculpe', 'sorry': 'lo siento',
+        'good morning': 'buenos días', 'good afternoon': 'buenas tardes', 'good evening': 'buenas noches',
+        'how are you': '¿cómo estás?', 'how are you?': '¿cómo estás?',
+        'what time is it': '¿qué hora es?', 'what time is it?': '¿qué hora es?',
+        'i need help': 'necesito ayuda',
+        'could you please help me with this?': '¿podrías ayudarme con esto, por favor?',
+        '¿a qué hora empieza mañana?': 'What time does it start tomorrow?',
+        'hola': 'hello', 'adiós': 'goodbye', 'gracias': 'thank you',
+        'por favor': 'please', 'buenos días': 'good morning', 'buenas tardes': 'good afternoon',
+        'buenas noches': 'good evening', 'lo siento': 'sorry', 'necesito ayuda': 'I need help'
+      };
+      QUICK_PHRASES.forEach(p => {
+        OFFLINE_DICT[p.en.toLowerCase()] = p.es;
+        OFFLINE_DICT[p.es.toLowerCase()] = p.en;
+      });
+
+      // ---------- Persistent State Helpers ----------
+      function safeGet(key, fallback) {
+        try {
+          const val = localStorage.getItem(key);
+          return val ? JSON.parse(val) : fallback;
+        } catch (e) {
+          return fallback;
+        }
+      }
+      function safeSet(key, val) {
+        try {
+          localStorage.setItem(key, JSON.stringify(val));
+        } catch (e) { /* ignore storage restrictions */ }
+      }
+
+      const state = {
+        activeTab: 'live',
+        typeDir: 'en', // 'en' = EN->ES, 'es' = ES->EN
+        activeCat: 'All',
+        isListening: false,
+        listenDir: null,
+        interimText: '',
+        finalText: '',
+        history: safeGet('voz_history', []),
+        saved: safeGet('voz_saved', []),
+        cache: safeGet('voz_cache', {}),
+        settings: Object.assign({
+          esDialect: 'es-US',
+          rate: 1.0,
+          autoSpeak: true
+        }, safeGet('voz_settings', {})),
+        showModalItem: null,
+        showModalFlipped: false
+      };
+
+      // ---------- DOM Elements ----------
+      const el = {
+        tabLive: document.getElementById('tab-live'),
+        tabPhrases: document.getElementById('tab-phrases'),
+        tabSaved: document.getElementById('tab-saved'),
+        viewLive: document.getElementById('view-live'),
+        viewPhrases: document.getElementById('view-phrases'),
+        viewSaved: document.getElementById('view-saved'),
+        savedCount: document.getElementById('saved-count'),
+        statusBanner: document.getElementById('status-banner'),
+        statusBannerText: document.getElementById('status-banner-text'),
+        btnDismissBanner: document.getElementById('btn-dismiss-banner'),
+        dialectBadge: document.getElementById('dialect-badge'),
+        speedBadge: document.getElementById('speed-badge'),
+        connectionDot: document.getElementById('connection-dot'),
+        btnClearHistory: document.getElementById('btn-clear-history'),
+        feed: document.getElementById('conversation-feed'),
+        emptyState: document.getElementById('empty-state'),
+        listeningBar: document.getElementById('listening-bar'),
+        listeningLabel: document.getElementById('listening-label'),
+        listeningWaves: document.getElementById('listening-waves'),
+        interimText: document.getElementById('interim-text'),
+        btnStopListening: document.getElementById('btn-stop-listening'),
+        btnMicEn: document.getElementById('btn-mic-en'),
+        btnMicEs: document.getElementById('btn-mic-es'),
+        textForm: document.getElementById('text-form'),
+        textInput: document.getElementById('text-input'),
+        btnTypeDir: document.getElementById('btn-type-dir'),
+        btnAutoSpeak: document.getElementById('btn-auto-speak'),
+        btnSettings: document.getElementById('btn-settings'),
+        settingsModal: document.getElementById('settings-modal'),
+        btnCloseSettings: document.getElementById('btn-close-settings'),
+        settingDialect: document.getElementById('setting-es-dialect'),
+        settingRate: document.getElementById('setting-rate'),
+        settingRateVal: document.getElementById('setting-rate-val'),
+        settingAutoSpeak: document.getElementById('setting-auto-speak'),
+        phraseCats: document.getElementById('phrase-categories'),
+        phrasesList: document.getElementById('phrases-list'),
+        savedList: document.getElementById('saved-list'),
+        showModal: document.getElementById('show-modal'),
+        showModalLang: document.getElementById('show-modal-lang'),
+        showModalContent: document.getElementById('show-modal-content'),
+        showModalTranslated: document.getElementById('show-modal-translated'),
+        showModalOriginal: document.getElementById('show-modal-original'),
+        btnFlipModal: document.getElementById('btn-flip-modal'),
+        btnCloseShowModal: document.getElementById('btn-close-show-modal'),
+        btnShowSpeak: document.getElementById('btn-show-speak'),
+        btnShowSpeakSlow: document.getElementById('btn-show-speak-slow'),
+        toast: document.getElementById('toast')
+      };
+
+      // ---------- Toast & Banner ----------
+      let toastTimer = null;
+      function showToast(msg) {
+        el.toast.textContent = msg;
+        el.toast.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.toast.classList.add('hidden'), 2200);
+      }
+
+      function showBanner(msg, tone) {
+        const cls = tone === 'warn'
+          ? 'bg-amber-50 border-amber-200 text-amber-900'
+          : tone === 'error'
+          ? 'bg-rose-50 border-rose-200 text-rose-900'
+          : 'bg-sky-50 border-sky-200 text-sky-900';
+        el.statusBanner.className = 'mb-3 px-3.5 py-2.5 rounded-xl border text-xs flex items-start gap-2.5 ' + cls;
+        el.statusBannerText.textContent = msg;
+        el.statusBanner.classList.remove('hidden');
+      }
+
+      el.btnDismissBanner.addEventListener('click', () => el.statusBanner.classList.add('hidden'));
+
+      // ---------- Copy to Clipboard (sandbox safe) ----------
+      function copyText(text) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast('Copied!')).catch(() => fallbackCopy(text));
+        } else {
+          fallbackCopy(text);
+        }
+      }
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('Copied!');
+        } catch (e) {
+          showToast('Unable to copy');
+        }
+        document.body.removeChild(ta);
+      }
+
+      // ---------- HTML Entity Decoder ----------
+      function decodeEntities(str) {
+        const t = document.createElement('textarea');
+        t.innerHTML = str || '';
+        return t.value;
+      }
+
+      // ---------- Speech Synthesis (TTS) ----------
+      let cachedVoices = [];
+      function loadVoices() {
+        if ('speechSynthesis' in window) {
+          cachedVoices = window.speechSynthesis.getVoices() || [];
+        }
+      }
+      loadVoices();
+      if ('speechSynthesis' in window && window.speechSynthesis.onvoiceschanged !== undefined) {
+        window.speechSynthesis.onvoiceschanged = loadVoices;
+      }
+
+      function pickVoice(langCode) {
+        if (!cachedVoices.length) loadVoices();
+        const lower = langCode.toLowerCase();
+        const prefix = lower.split('-')[0];
+        return (
+          cachedVoices.find(v => v.lang.toLowerCase() === lower) ||
+          cachedVoices.find(v => v.lang.toLowerCase().startsWith(prefix + '-') && /natural|google|samantha|monica|paulina|diego|jorge|eloquence/i.test(v.name)) ||
+          cachedVoices.find(v => v.lang.toLowerCase().startsWith(prefix)) ||
+          null
+        );
+      }
+
+      function speak(text, targetLang, rateOverride) {
+        if (!('speechSynthesis' in window) || !text) return;
+        try {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(text);
+          const langCode = targetLang === 'es' ? state.settings.esDialect : 'en-US';
+          utter.lang = langCode;
+          const voice = pickVoice(langCode);
+          if (voice) utter.voice = voice;
+          utter.rate = typeof rateOverride === 'number' ? rateOverride : Number(state.settings.rate || 1.0);
+          window.speechSynthesis.speak(utter);
+        } catch (e) {
+          showToast('Audio playback unavailable');
+        }
+      }
+
+      // ---------- Translation Engine (MyMemory + Cache + Fallback) ----------
+      async function translateText(rawText, fromLang) {
+        const text = rawText.trim();
+        const toLang = fromLang === 'en' ? 'es' : 'en';
+        const cacheKey = `${fromLang}|${toLang}|${text.toLowerCase()}`;
+
+        if (state.cache[cacheKey]) {
+          return { translated: state.cache[cacheKey], source: 'cache' };
+        }
+
+        const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${fromLang}|${toLang}`;
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 8000);
+
+        try {
+          const res = await fetch(url, { signal: controller.signal });
+          clearTimeout(timer);
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const data = await res.json();
+          if (data.responseStatus !== 200 || !data.responseData || !data.responseData.translatedText) {
+            throw new Error(data.responseDetails || 'Translation service unavailable');
+          }
+          const translated = decodeEntities(data.responseData.translatedText).trim();
+          state.cache[cacheKey] = translated;
+          // Keep cache compact (latest 150 entries)
+          const keys = Object.keys(state.cache);
+          if (keys.length > 150) {
+            delete state.cache[keys[0]];
+          }
+          safeSet('voz_cache', state.cache);
+          el.connectionDot.className = 'inline-block w-2 h-2 rounded-full bg-emerald-500';
+          return { translated, source: 'live' };
+        } catch (err) {
+          clearTimeout(timer);
+          el.connectionDot.className = 'inline-block w-2 h-2 rounded-full bg-amber-500';
+          const fallback = OFFLINE_DICT[text.toLowerCase()];
+          if (fallback) {
+            return { translated: fallback, source: 'offline' };
+          }
+          return { translated: null, error: 'Could not reach translation service. Check your connection or try again.' };
+        }
+      }
+
+      // ---------- Add & Process Translation Entry ----------
+      async function handleInput(text, fromLang) {
+        const clean = (text || '').trim();
+        if (!clean) return;
+        const toLang = fromLang === 'en' ? 'es' : 'en';
+        const id = 'msg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+        const now = new Date();
+        const timeStr = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+
+        const item = {
+          id,
+          from: fromLang,
+          to: toLang,
+          original: clean,
+          translated: '',
+          loading: true,
+          error: null,
+          source: 'live',
+          time: timeStr
+        };
+
+        state.history.push(item);
+        if (state.history.length > 60) state.history = state.history.slice(-60);
+        renderFeed();
+        scrollFeedToBottom();
+
+        const result = await translateText(clean, fromLang);
+        item.loading = false;
+        if (result.translated) {
+          item.translated = result.translated;
+          item.source = result.source;
+          safeSet('voz_history', state.history);
+          renderFeed();
+          scrollFeedToBottom();
+          if (state.settings.autoSpeak) {
+            speak(item.translated, toLang);
+          }
+        } else {
+          item.error = result.error;
+          renderFeed();
+          scrollFeedToBottom();
+        }
+      }
+
+      function scrollFeedToBottom() {
+        requestAnimationFrame(() => {
+          el.feed.scrollTop = el.feed.scrollHeight;
+        });
+      }
+
+      // ---------- Speech Recognition ----------
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      let recognition = null;
+      let speechSupported = Boolean(SpeechRec);
+
+      if (!speechSupported) {
+        showBanner('Voice dictation is not supported in this browser preview. You can still type phrases below, or open this file in Chrome, Edge, or Safari for live microphone translation.', 'warn');
+      }
+
+      function stopListening(shouldTranslate) {
+        if (recognition) {
+          try {
+            recognition._shouldTranslate = shouldTranslate;
+            recognition.stop();
+          } catch (e) { /* ignore */ }
+        }
+        state.isListening = false;
+        updateMicUI();
+      }
+
+      function startListening(dir) {
+        if (!speechSupported) {
+          showBanner('Microphone dictation is unavailable here. Use the text box below or open in Chrome, Edge, or Safari.', 'warn');
+          el.textInput.focus();
+          return;
+        }
+
+        if (state.isListening) {
+          const sameDir = state.listenDir === dir;
+          stopListening(sameDir);
+          if (sameDir) return;
+        }
+
+        // Cancel ongoing TTS so mic doesn't hear itself
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+
+        state.isListening = true;
+        state.listenDir = dir;
+        state.finalText = '';
+        state.interimText = '';
+        updateMicUI();
+
+        try {
+          recognition = new SpeechRec();
+          recognition.lang = dir === 'en' ? 'en-US' : state.settings.esDialect;
+          recognition.continuous = true;
+          recognition.interimResults = true;
+          recognition._shouldTranslate = true;
+
+          recognition.onresult = (event) => {
+            let interim = '';
+            let finals = '';
+            for (let i = 0; i < event.results.length; i++) {
+              const transcript = event.results[i][0].transcript;
+              if (event.results[i].isFinal) {
+                finals += transcript + ' ';
+              } else {
+                interim += transcript;
+              }
+            }
+            state.finalText = finals.trim();
+            state.interimText = interim.trim();
+            const display = [state.finalText, state.interimText].filter(Boolean).join(' ');
+            el.interimText.textContent = display || 'Listening…';
+            el.interimText.classList.toggle('italic', !display);
+          };
+
+          recognition.onerror = (event) => {
+            if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+              showBanner('Microphone permission was denied. Allow microphone access in your browser settings, or type your phrase below.', 'error');
+            } else if (event.error !== 'no-speech' && event.error !== 'aborted') {
+              showToast('Mic error: ' + event.error);
+            }
+            recognition._shouldTranslate = false;
+            state.isListening = false;
+            updateMicUI();
+          };
+
+          recognition.onend = () => {
+            const combined = [state.finalText, state.interimText].filter(Boolean).join(' ').trim();
+            const shouldTranslate = recognition && recognition._shouldTranslate;
+            const lastDir = state.listenDir;
+            state.isListening = false;
+            state.listenDir = null;
+            updateMicUI();
+            if (shouldTranslate && combined && lastDir) {
+              handleInput(combined, lastDir);
+            }
+          };
+
+          recognition.start();
+        } catch (err) {
+          state.isListening = false;
+          updateMicUI();
+          showBanner('Could not start microphone in this browser. Try typing below.', 'warn');
+        }
+      }
+
+      function updateMicUI() {
+        const enActive = state.isListening && state.listenDir === 'en';
+        const esActive = state.isListening && state.listenDir === 'es';
+
+        el.btnMicEn.classList.toggle('mic-pulse', enActive);
+        el.btnMicEn.classList.toggle('ring-4', enActive);
+        el.btnMicEn.classList.toggle('ring-indigo-300', enActive);
+
+        el.btnMicEs.classList.toggle('mic-pulse', esActive);
+        el.btnMicEs.classList.toggle('ring-4', esActive);
+        el.btnMicEs.classList.toggle('ring-teal-300', esActive);
+
+        if (state.isListening) {
+          el.listeningBar.classList.remove('hidden');
+          const isEn = state.listenDir === 'en';
+          el.listeningBar.className = 'mb-3 p-3.5 rounded-2xl border shadow-sm transition ' +
+            (isEn ? 'bg-indigo-50 border-indigo-200' : 'bg-teal-50 border-teal-200');
+          el.listeningWaves.className = 'flex items-center gap-0.5 h-6 ' +
+            (isEn ? 'text-indigo-600' : 'text-teal-600');
+          el.listeningLabel.className = 'text-xs font-semibold uppercase tracking-wide ' +
+            (isEn ? 'text-indigo-700' : 'text-teal-700');
+          el.listeningLabel.textContent = isEn ? 'Listening (English)…' : 'Escuchando (Español)…';
+          el.interimText.textContent = 'Start speaking now…';
+          el.interimText.classList.add('italic');
+        } else {
+          el.listeningBar.classList.add('hidden');
+        }
+      }
+
+      // ---------- Favorites Helper ----------
+      function isSaved(original, from) {
+        return state.saved.some(s => s.original.toLowerCase() === original.toLowerCase() && s.from === from);
+      }
+
+      function toggleSave(item) {
+        const idx = state.saved.findIndex(s => s.original.toLowerCase() === item.original.toLowerCase() && s.from === item.from);
+        if (idx >= 0) {
+          state.saved.splice(idx, 1);
+          showToast('Removed from Saved');
+        } else {
+          state.saved.unshift({
+            id: 'fav_' + Date.now(),
+            from: item.from,
+            to: item.to,
+            original: item.original,
+            translated: item.translated
+          });
+          showToast('Saved to Favorites');
+        }
+        safeSet('voz_saved', state.saved);
+        updateSavedBadge();
+        renderFeed();
+        if (state.activeTab === 'saved') renderSaved();
+      }
+
+      function updateSavedBadge() {
+        const n = state.saved.length;
+        el.savedCount.textContent = String(n);
+        el.savedCount.classList.toggle('hidden', n === 0);
+      }
+
+      // ---------- Rendering ----------
+      function escapeHtml(s) {
+        return String(s || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function renderFeed() {
+        if (!state.history.length) {
+          el.emptyState.classList.remove('hidden');
+          el.btnClearHistory.classList.add('hidden');
+          // remove any cards
+          Array.from(el.feed.querySelectorAll('.msg-card')).forEach(n => n.remove());
+          return;
+        }
+        el.emptyState.classList.add('hidden');
+        el.btnClearHistory.classList.remove('hidden');
+
+        // Re-render cards cleanly
+        Array.from(el.feed.querySelectorAll('.msg-card')).forEach(n => n.remove());
+
+        state.history.forEach(item => {
+          const isEnSource = item.from === 'en';
+          const starred = isSaved(item.original, item.from);
+
+          const card = document.createElement('div');
+          card.className = 'msg-card rounded-2xl border p-3.5 sm:p-4 shadow-xs transition ' +
+            (isEnSource
+              ? 'bg-white border-indigo-100 mr-0 sm:mr-8'
+              : 'bg-white border-teal-100 ml-0 sm:ml-8');
+
+          const badgeCls = isEnSource
+            ? 'bg-indigo-50 text-indigo-700'
+            : 'bg-teal-50 text-teal-700';
+
+          const transColor = isEnSource ? 'text-teal-900' : 'text-indigo-900';
+
+          let bodyHtml = '';
+          if (item.loading) {
+            bodyHtml = `<div class="flex items-center gap-2 text-xs text-slate-500 mt-1.5">
+              <span class="inline-block w-3 h-3 border-2 border-slate-300 border-t-indigo-600 rounded-full animate-spin"></span>
+              Translating…
+            </div>`;
+          } else if (item.error) {
+            bodyHtml = `<div class="mt-2 flex items-center justify-between gap-2 text-xs text-rose-700 bg-rose-50 px-3 py-2 rounded-xl">
+              <span>${escapeHtml(item.error)}</span>
+              <button type="button" data-action="retry" data-id="${escapeHtml(item.id)}" class="font-semibold underline shrink-0">Retry</button>
+            </div>`;
+          } else {
+            bodyHtml = `
+              <p class="text-lg sm:text-xl font-semibold ${transColor} leading-snug mt-1.5">${escapeHtml(item.translated)}</p>
+              <div class="flex flex-wrap items-center gap-1.5 mt-3 pt-2.5 border-t border-slate-100">
+                <button type="button" data-action="speak" data-id="${escapeHtml(item.id)}"
+                  class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium flex items-center gap-1.5 transition">
+                  <i data-lucide="volume-2" class="w-3.5 h-3.5"></i> Play
+                </button>
+                <button type="button" data-action="slow" data-id="${escapeHtml(item.id)}"
+                  class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium flex items-center gap-1.5 transition">
+                  <i data-lucide="turtle" class="w-3.5 h-3.5"></i> Slow
+                </button>
+                <button type="button" data-action="show" data-id="${escapeHtml(item.id)}"
+                  class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium flex items-center gap-1.5 transition">
+                  <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i> Show
+                </button>
+                <button type="button" data-action="copy" data-id="${escapeHtml(item.id)}"
+                  class="px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-500 text-xs font-medium flex items-center gap-1 transition" title="Copy translation">
+                  <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                </button>
+                <button type="button" data-action="save" data-id="${escapeHtml(item.id)}"
+                  class="ml-auto px-2 py-1.5 rounded-lg hover:bg-amber-50 ${starred ? 'text-amber-500' : 'text-slate-400'} transition" title="Save phrase">
+                  <i data-lucide="star" class="w-3.5 h-3.5" ${starred ? 'fill="currentColor"' : ''}></i>
+                </button>
+              </div>
+            `;
+          }
+
+          card.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide ${badgeCls}">
+                ${isEnSource ? 'EN → ES' : 'ES → EN'}
+              </span>
+              <div class="flex items-center gap-2 text-[10px] text-slate-400">
+                ${item.source === 'offline' ? '<span class="text-amber-600 font-medium">Offline match</span>' : ''}
+                <span>${escapeHtml(item.time || '')}</span>
+              </div>
+            </div>
+            <p class="text-xs text-slate-500 mt-2 leading-relaxed">${escapeHtml(item.original)}</p>
+            ${bodyHtml}
+          `;
+          el.feed.appendChild(card);
+        });
+
+        if (window.lucide) lucide.createIcons();
+      }
+
+      function renderPhrases() {
+        const cats = ['All', ...new Set(QUICK_PHRASES.map(p => p.cat))];
+        el.phraseCats.innerHTML = cats.map(c => {
+          const active = state.activeCat === c;
+          return `<button type="button" data-cat="${escapeHtml(c)}"
+            class="cat-btn px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition ${
+              active ? 'bg-slate-900 text-white shadow-xs' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
+            }">${escapeHtml(c)}</button>`;
+        }).join('');
+
+        const filtered = state.activeCat === 'All'
+          ? QUICK_PHRASES
+          : QUICK_PHRASES.filter(p => p.cat === state.activeCat);
+
+        el.phrasesList.innerHTML = filtered.map(p => `
+          <div class="bg-white border border-slate-200 rounded-2xl p-3.5 flex flex-col gap-2">
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <span class="inline-block text-[10px] font-medium text-slate-400 uppercase tracking-wide mb-0.5">${escapeHtml(p.cat)}</span>
+                <p class="text-sm font-medium text-slate-900">${escapeHtml(p.en)}</p>
+                <p class="text-sm font-semibold text-teal-700 mt-0.5">${escapeHtml(p.es)}</p>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100">
+              <button type="button" data-phrase-speak="es" data-id="${p.id}"
+                class="px-2.5 py-1.5 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-medium flex items-center gap-1.5 transition">
+                <i data-lucide="volume-2" class="w-3.5 h-3.5"></i> Speak ES
+              </button>
+              <button type="button" data-phrase-speak="en" data-id="${p.id}"
+                class="px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-xs font-medium flex items-center gap-1.5 transition">
+                <i data-lucide="volume-2" class="w-3.5 h-3.5"></i> Speak EN
+              </button>
+              <button type="button" data-phrase-show="${p.id}"
+                class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium flex items-center gap-1.5 transition">
+                <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i> Show
+              </button>
+            </div>
+          </div>
+        `).join('');
+
+        if (window.lucide) lucide.createIcons();
+      }
+
+      function renderSaved() {
+        if (!state.saved.length) {
+          el.savedList.innerHTML = `
+            <div class="bg-white border border-dashed border-slate-200 rounded-2xl p-8 text-center">
+              <i data-lucide="star" class="w-7 h-7 text-slate-300 mx-auto mb-2"></i>
+              <p class="text-sm font-medium text-slate-700">No saved phrases yet</p>
+              <p class="text-xs text-slate-500 mt-1">Tap the star icon on any translation to keep it here.</p>
+            </div>`;
+          if (window.lucide) lucide.createIcons();
+          return;
+        }
+
+        el.savedList.innerHTML = state.saved.map((s, idx) => `
+          <div class="bg-white border border-slate-200 rounded-2xl p-3.5 flex flex-col gap-2">
+            <div>
+              <span class="text-[10px] font-semibold uppercase tracking-wide ${s.from === 'en' ? 'text-indigo-600' : 'text-teal-600'}">
+                ${s.from === 'en' ? 'EN → ES' : 'ES → EN'}
+              </span>
+              <p class="text-xs text-slate-500 mt-1">${escapeHtml(s.original)}</p>
+              <p class="text-base font-semibold text-slate-900 mt-0.5">${escapeHtml(s.translated)}</p>
+            </div>
+            <div class="flex items-center gap-1.5 pt-2 border-t border-slate-100">
+              <button type="button" data-saved-speak="${idx}"
+                class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium flex items-center gap-1.5 transition">
+                <i data-lucide="volume-2" class="w-3.5 h-3.5"></i> Play
+              </button>
+              <button type="button" data-saved-show="${idx}"
+                class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium flex items-center gap-1.5 transition">
+                <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i> Show
+              </button>
+              <button type="button" data-saved-remove="${idx}"
+                class="ml-auto px-2 py-1.5 rounded-lg hover:bg-rose-50 text-slate-400 hover:text-rose-600 transition" title="Remove">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+        `).join('');
+
+        if (window.lucide) lucide.createIcons();
+      }
+
+      // ---------- Show Modal ----------
+      function openShowModal(item) {
+        state.showModalItem = item;
+        state.showModalFlipped = false;
+        el.showModalContent.classList.remove('show-card-flip');
+        el.showModalLang.textContent = item.to === 'es' ? 'Español' : 'English';
+        el.showModalTranslated.textContent = item.translated;
+        el.showModalOriginal.textContent = item.original;
+        el.showModal.classList.remove('hidden');
+      }
+
+      el.btnCloseShowModal.addEventListener('click', () => el.showModal.classList.add('hidden'));
+      el.btnFlipModal.addEventListener('click', () => {
+        state.showModalFlipped = !state.showModalFlipped;
+        el.showModalContent.classList.toggle('show-card-flip', state.showModalFlipped);
+      });
+      el.btnShowSpeak.addEventListener('click', () => {
+        if (state.showModalItem) speak(state.showModalItem.translated, state.showModalItem.to);
+      });
+      el.btnShowSpeakSlow.addEventListener('click', () => {
+        if (state.showModalItem) speak(state.showModalItem.translated, state.showModalItem.to, 0.72);
+      });
+
+      // ---------- Tabs ----------
+      function switchTab(tab) {
+        state.activeTab = tab;
+        const map = [
+          ['live', el.tabLive, el.viewLive],
+          ['phrases', el.tabPhrases, el.viewPhrases],
+          ['saved', el.tabSaved, el.viewSaved]
+        ];
+        map.forEach(([key, btn, view]) => {
+          const active = key === tab;
+          btn.setAttribute('aria-selected', String(active));
+          btn.classList.toggle('bg-white', active);
+          btn.classList.toggle('text-slate-900', active);
+          btn.classList.toggle('shadow-sm', active);
+          btn.classList.toggle('text-slate-600', !active);
+          view.classList.toggle('hidden', !active);
+        });
+        if (tab === 'phrases') renderPhrases();
+        if (tab === 'saved') renderSaved();
+      }
+
+      el.tabLive.addEventListener('click', () => switchTab('live'));
+      el.tabPhrases.addEventListener('click', () => switchTab('phrases'));
+      el.tabSaved.addEventListener('click', () => switchTab('saved'));
+
+      // ---------- Event Listeners ----------
+      el.btnMicEn.addEventListener('click', () => startListening('en'));
+      el.btnMicEs.addEventListener('click', () => startListening('es'));
+      el.btnStopListening.addEventListener('click', () => stopListening(true));
+
+      el.btnTypeDir.addEventListener('click', () => {
+        state.typeDir = state.typeDir === 'en' ? 'es' : 'en';
+        el.btnTypeDir.textContent = state.typeDir === 'en' ? 'EN → ES' : 'ES → EN';
+        el.textInput.placeholder = state.typeDir === 'en'
+          ? 'Type in English to translate…'
+          : 'Escribe en español para traducir…';
+        el.textInput.focus();
+      });
+
+      el.textForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const val = el.textInput.value.trim();
+        if (!val) return;
+        el.textInput.value = '';
+        handleInput(val, state.typeDir);
+      });
+
+      el.btnClearHistory.addEventListener('click', () => {
+        state.history = [];
+        safeSet('voz_history', state.history);
+        renderFeed();
+        showToast('Conversation cleared');
+      });
+
+      // Delegate sample buttons
+      el.emptyState.addEventListener('click', (e) => {
+        const btn = e.target.closest('.sample-btn');
+        if (!btn) return;
+        handleInput(btn.dataset.text, btn.dataset.sample);
+      });
+
+      // Delegate feed actions
+      el.feed.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-action]');
+        if (!btn) return;
+        const id = btn.dataset.id;
+        const action = btn.dataset.action;
+        const item = state.history.find(h => h.id === id);
+        if (!item) return;
+
+        if (action === 'speak') speak(item.translated, item.to);
+        else if (action === 'slow') speak(item.translated, item.to, 0.72);
+        else if (action === 'show') openShowModal(item);
+        else if (action === 'copy') copyText(item.translated);
+        else if (action === 'save') toggleSave(item);
+        else if (action === 'retry') {
+          state.history = state.history.filter(h => h.id !== id);
+          handleInput(item.original, item.from);
+        }
+      });
+
+      // Delegate phrase categories & actions
+      el.phraseCats.addEventListener('click', (e) => {
+        const btn = e.target.closest('.cat-btn');
+        if (!btn) return;
+        state.activeCat = btn.dataset.cat;
+        renderPhrases();
+      });
+
+      el.phrasesList.addEventListener('click', (e) => {
+        const speakBtn = e.target.closest('[data-phrase-speak]');
+        if (speakBtn) {
+          const p = QUICK_PHRASES.find(x => x.id === speakBtn.dataset.id);
+          if (p) {
+            const lang = speakBtn.dataset.phraseSpeak;
+            speak(lang === 'es' ? p.es : p.en, lang);
+          }
+          return;
+        }
+        const showBtn = e.target.closest('[data-phrase-show]');
+        if (showBtn) {
+          const p = QUICK_PHRASES.find(x => x.id === showBtn.dataset.phraseShow);
+          if (p) openShowModal({ original: p.en, translated: p.es, to: 'es' });
+        }
+      });
+
+      // Delegate saved actions
+      el.savedList.addEventListener('click', (e) => {
+        const sp = e.target.closest('[data-saved-speak]');
+        if (sp) {
+          const s = state.saved[Number(sp.dataset.savedSpeak)];
+          if (s) speak(s.translated, s.to);
+          return;
+        }
+        const sh = e.target.closest('[data-saved-show]');
+        if (sh) {
+          const s = state.saved[Number(sh.dataset.savedShow)];
+          if (s) openShowModal(s);
+          return;
+        }
+        const rm = e.target.closest('[data-saved-remove]');
+        if (rm) {
+          state.saved.splice(Number(rm.dataset.savedRemove), 1);
+          safeSet('voz_saved', state.saved);
+          updateSavedBadge();
+          renderSaved();
+          renderFeed();
+          showToast('Removed');
+        }
+      });
+
+      // ---------- Settings Sync ----------
+      function syncSettingsUI() {
+        const dialectLabels = {
+          'es-US': 'Español (US)',
+          'es-MX': 'Español (MX)',
+          'es-ES': 'Español (ES)'
+        };
+        el.dialectBadge.textContent = dialectLabels[state.settings.esDialect] || 'Español';
+        el.speedBadge.textContent = `Speed ${Number(state.settings.rate).toFixed(2).replace(/0$/, '')}x`;
+        el.settingDialect.value = state.settings.esDialect;
+        el.settingRate.value = state.settings.rate;
+        el.settingRateVal.textContent = Number(state.settings.rate).toFixed(2).replace(/0$/, '') + 'x';
+        el.settingAutoSpeak.checked = Boolean(state.settings.autoSpeak);
+
+        el.btnAutoSpeak.setAttribute('aria-pressed', String(state.settings.autoSpeak));
+        el.btnAutoSpeak.className = 'p-2 rounded-xl transition ' + (
+          state.settings.autoSpeak
+            ? 'text-teal-700 bg-teal-50 hover:bg-teal-100'
+            : 'text-slate-400 bg-slate-100 hover:bg-slate-200'
+        );
+        el.btnAutoSpeak.innerHTML = `<i data-lucide="${state.settings.autoSpeak ? 'volume-2' : 'volume-x'}" class="w-4 h-4"></i>`;
+        if (window.lucide) lucide.createIcons();
+      }
+
+      el.btnAutoSpeak.addEventListener('click', () => {
+        state.settings.autoSpeak = !state.settings.autoSpeak;
+        safeSet('voz_settings', state.settings);
+        syncSettingsUI();
+        showToast(state.settings.autoSpeak ? 'Auto-speak on' : 'Auto-speak muted');
+      });
+
+      el.btnSettings.addEventListener('click', () => el.settingsModal.classList.remove('hidden'));
+      el.btnCloseSettings.addEventListener('click', () => el.settingsModal.classList.add('hidden'));
+      el.settingsModal.addEventListener('click', (e) => {
+        if (e.target === el.settingsModal) el.settingsModal.classList.add('hidden');
+      });
+
+      el.settingDialect.addEventListener('change', (e) => {
+        state.settings.esDialect = e.target.value;
+        safeSet('voz_settings', state.settings);
+        syncSettingsUI();
+      });
+      el.settingRate.addEventListener('input', (e) => {
+        state.settings.rate = Number(e.target.value);
+        safeSet('voz_settings', state.settings);
+        syncSettingsUI();
+      });
+      el.settingAutoSpeak.addEventListener('change', (e) => {
+        state.settings.autoSpeak = e.target.checked;
+        safeSet('voz_settings', state.settings);
+        syncSettingsUI();
+      });
+
+      // ---------- Keyboard Shortcuts ----------
+      document.addEventListener('keydown', (e) => {
+        const tag = (e.target && e.target.tagName || '').toLowerCase();
+        if (e.key === 'Escape') {
+          if (!el.showModal.classList.contains('hidden')) {
+            el.showModal.classList.add('hidden');
+          } else if (!el.settingsModal.classList.contains('hidden')) {
+            el.settingsModal.classList.add('hidden');
+          } else if (state.isListening) {
+            stopListening(false);
+          } else if ('speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+          }
+          return;
+        }
+        if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.metaKey || e.ctrlKey || e.altKey) return;
+        if (e.key.toLowerCase() === 'e' && state.activeTab === 'live') {
+          e.preventDefault();
+          startListening('en');
+        } else if (e.key.toLowerCase() === 's' && state.activeTab === 'live') {
+          e.preventDefault();
+          startListening('es');
+        }
+      });
+
+      // ---------- Initialize ----------
+      syncSettingsUI();
+      updateSavedBadge();
+      renderFeed();
+      if (window.lucide) lucide.createIcons();
+    })();
+  </script>
+</body>
+</html>
